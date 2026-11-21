@@ -48,6 +48,24 @@ GitHub CLI authorization. GitHub cannot create the repository through the curren
 connector. Source code uploads are independent of deployment; the web app is not hosted yet.
 
 
+## Automated official-data refresh
+
+A [weekly GitHub Actions workflow](.github/workflows/weekly-worldbank-refresh.yml)
+now rechecks the official World Bank India population series every Monday
+at **11:07 AM IST**, with a manual trigger as well. The source gets a new
+snapshot **only when the exact upstream response bytes change**.
+
+**One-time required action:** add a private GitHub Actions repository secret
+named `OE_INGEST_ADMIN_TOKEN` containing the existing Render
+`INGEST_ADMIN_TOKEN`. Until you add the secret, the refresh job cannot
+authenticate and will fail. Follow the
+[secure setup instructions](docs/AUTOMATED_REFRESH.md). Never put this token
+in repository files or public messages.
+
+This is designed for a temporary demo: Render free PostgreSQL expires after
+30 days. Use a durable backed-up database before depending on scheduled
+refreshes for long-term evidence history.
+
 ## Public demo deployment (Render)
 
 A reviewed [Render Blueprint](render.yaml) now sets up a Python web service,
