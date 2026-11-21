@@ -151,6 +151,14 @@ docs/ARCHITECTURE.md           # production target, threats, release gates
 .github/workflows/ci.yml      # automatic tests
 ```
 
+## Evidence quality reporting
+
+Every imported dataset now has a source-backed [quality report API](docs/DATA_QUALITY.md)
+at `GET /api/v1/datasets/{id}/quality`. The dashboard shows
+year-span completeness, empty observations, missing calendar years and the
+upstream licensing review status. **A passed schema check is not an official
+certification or an accuracy guarantee.**
+
 ## Developer API
 
 - `GET /api/v1/sources`
