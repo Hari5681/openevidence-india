@@ -47,6 +47,21 @@ Check build results at https://github.com/Hari5681/openevidence-india/actions.
 GitHub CLI authorization. GitHub cannot create the repository through the current ChatGPT
 connector. Source code uploads are independent of deployment; the web app is not hosted yet.
 
+
+## Public demo deployment (Render)
+
+A reviewed [Render Blueprint](render.yaml) now sets up a Python web service,
+PostgreSQL, an admin token, and GitHub-connected deployment checks. Follow
+[the step-by-step deployment instructions](docs/DEPLOYMENT.md) to connect the
+existing repository from your own Render account. The app is **not yet hosted**
+until you finish that provider-side setup.
+
+**Free-tier caution:** Render's free PostgreSQL expires after 30 days without
+backups, so this configuration is suitable for a temporary demo, **not permanent
+or production data**. Upgrade to durable managed PostgreSQL and backups before
+relying on the platform. No real data is seeded automatically; import a verified
+World Bank series with the private admin token after deployment.
+
 ## Run locally (Python 3.11+)
 
 ```bash
