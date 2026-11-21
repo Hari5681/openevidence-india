@@ -2,6 +2,8 @@
 
 **Public data. Verifiable answers. Transparent methods.**
 
+**Live demo:** https://openevidence-india.onrender.com · **API documentation:** https://openevidence-india.onrender.com/docs
+
 A functioning source-backed public-data analytics platform. This repository is a serious engineering starter, not a mockup. Data appears only after a real official source is imported; no invented statistics are shipped.
 
 Built as an independent open-source project by Hari Krishna. **Not affiliated with or certified by any data provider.**
@@ -43,9 +45,7 @@ GitHub app connection does **not** automatically sign in the `gh` executable on 
 After the first push, GitHub Actions runs `.github/workflows/ci.yml` on every push and PR.
 Check build results at https://github.com/Hari5681/openevidence-india/actions.
 
-**Important:** The script creates the repository *only when you run it yourself*, with your
-GitHub CLI authorization. GitHub cannot create the repository through the current ChatGPT
-connector. Source code uploads are independent of deployment; the web app is not hosted yet.
+**For local clones:** The publishing script is intended for first-time setup only; this repository is already published. Review changes before running any push script.
 
 
 ## Automated official-data refresh
@@ -55,12 +55,10 @@ now rechecks the official World Bank India population series every Monday
 at **11:07 AM IST**, with a manual trigger as well. The source gets a new
 snapshot **only when the exact upstream response bytes change**.
 
-**One-time required action:** add a private GitHub Actions repository secret
-named `OE_INGEST_ADMIN_TOKEN` containing the existing Render
-`INGEST_ADMIN_TOKEN`. Until you add the secret, the refresh job cannot
-authenticate and will fail. Follow the
-[secure setup instructions](docs/AUTOMATED_REFRESH.md). Never put this token
-in repository files or public messages.
+**Secrets:** The refresh workflow uses a private GitHub Actions secret
+named `OE_INGEST_ADMIN_TOKEN` matching Render's `INGEST_ADMIN_TOKEN`.
+See [secure setup and rotation instructions](docs/AUTOMATED_REFRESH.md).
+Never expose this token in repository files, logs, or public messages.
 
 This is designed for a temporary demo: Render free PostgreSQL expires after
 30 days. Use a durable backed-up database before depending on scheduled
@@ -68,11 +66,10 @@ refreshes for long-term evidence history.
 
 ## Public demo deployment (Render)
 
-A reviewed [Render Blueprint](render.yaml) now sets up a Python web service,
-PostgreSQL, an admin token, and GitHub-connected deployment checks. Follow
-[the step-by-step deployment instructions](docs/DEPLOYMENT.md) to connect the
-existing repository from your own Render account. The app is **not yet hosted**
-until you finish that provider-side setup.
+The app is deployed at [openevidence-india.onrender.com](https://openevidence-india.onrender.com)
+with a Python web service and PostgreSQL. The [Render Blueprint](render.yaml)
+records the deployment configuration; see [deployment details](docs/DEPLOYMENT.md)
+for operations and limitations.
 
 **Free-tier caution:** Render's free PostgreSQL expires after 30 days without
 backups, so this configuration is suitable for a temporary demo, **not permanent
