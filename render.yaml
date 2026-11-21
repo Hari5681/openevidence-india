@@ -1,0 +1,29 @@
+# OpenEvidence India — free *temporary demo* on Render.
+# Do not rely on this database for permanent storage: Render's free
+# PostgreSQL instances expire 30 days after creation.
+services:
+  - type: web
+    name: openevidence-india
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements-prod.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openevidence-india-db
+          property: connectionString
+      - key: INGEST_ADMIN_TOKEN
+        generateValue: true
+
+databases:
+  - name: openevidence-india-db
+    plan: free
+    region: singapore
+    databaseName: openevidence
+    user: openevidence_user
