@@ -96,3 +96,24 @@ def test_supported_connector_without_internet(client, monkeypatch):
     p = api.get('/api/v1/datasets/wb-ind-sp-pop-totl/passport').json()
     assert 'World Bank' in p['publisher']
     assert p['license_status'] == 'terms_identified_not_certified'
+
+
+def test_quality_report_uses_actual_snapshot_and_discloses_license(client):
+    api, session = client
+    seed(session, rows=[
+        {'year': 2020, 'value': 5},
+        {'year': 2022, 'value': None},
+        {'year': 2023, 'value': 9},
+    ])
+    response = api.get('/api/v1/datasets/ogd-fixture/quality')
+    assert response.status_code == 200
+    quality = response.json()
+    assert quality['dataset_id'] == 'ogd-fixture'
+    assert quality['completeness']['expected_years_in_span'] == 4
+    assert quality['completeness']['missing_calendar_years'] == [2021]
+    assert quality['completeness']['empty_value_years'] == [2022]
+    assert quality['completeness']['full_span_coverage_percent'] == 50.0
+    assert quality['license']['independently_certified'] is False
+    assert quality['license']['review_required'] is True
+    assert quality['validation']['status'] == 'pass'
+    assert api.get('/api/v1/datasets/nonexistent/quality').status_code == 404
