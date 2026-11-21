@@ -1,0 +1,29 @@
+name: Weekly World Bank Population Refresh
+
+on:
+  schedule:
+    # Monday at 05:37 UTC = Monday 11:07 AM IST.
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worldbank-population-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Import verified population series
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh official data with private administrator token
+        env:
+          OE_INGEST_ADMIN_TOKEN: ${{ secrets.OE_INGEST_ADMIN_TOKEN }}
+        run: python scripts/refresh_worldbank.py
