@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .db import Base, engine, get_session
 from .models import Dataset, Snapshot
 from .analytics import describe
+from .quality import quality_report
 from .service import ingest, dataset_summary, latest_snapshot, get_series
 from .connectors.world_bank import INDICATORS, LICENSE, TERMS, fetch_indicator
 
@@ -91,6 +92,20 @@ def passport(dataset_id: str, session: DB):
         'certification': 'Not certified by the original data provider or OpenEvidence India',
         'method': 'SHA-256 of exact imported response bytes; raw source retained in immutable snapshot record',
     }
+
+
+@app.get('/api/v1/datasets/{dataset_id}/quality')
+def dataset_quality(dataset_id: str, session: DB):
+    """Transparent, source-backed quality metadata; no certification scores."""
+    dataset, snapshot = require_dataset(session, dataset_id)
+    result = quality_report(
+        records=get_series(session, snapshot.id),
+        validation=json.loads(snapshot.validation_report),
+        license_status=dataset.license_status,
+    )
+    return {'dataset_id': dataset.id, 'snapshot_id': snapshot.id,
+            'sha256': snapshot.sha256, 'retrieved_at': snapshot.retrieved_at.isoformat(),
+            **result}
 
 
 @app.get('/api/v1/datasets/{dataset_id}/snapshots')
