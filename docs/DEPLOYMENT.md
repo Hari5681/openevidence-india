@@ -1,7 +1,6 @@
 # Deploy OpenEvidence India to Render
 
-This guide deploys the **actual FastAPI application and static dashboard**
-from the public GitHub repository. It is not a GitHub Pages/static-only site.
+Use this guide to deploy the FastAPI dashboard and its PostgreSQL database.
 
 ## Scope and limitations
 
@@ -35,31 +34,21 @@ this configuration as production-ready.
 6. Check `/healthz` for `{"status":"ok"}`; inspect `/docs` for the
    API. The dataset catalog is empty until a real indicator is imported.
 
-## Import first official data
+## Load the three India series
 
-The import API is protected by the randomly generated admin token.
+Run the [hosted refresh workflow](AUTOMATED_REFRESH.md) with the deployment URL and its matching private admin token. If your Render plan provides a service shell, you can also run:
 
-1. In the Render web service dashboard, locate the
-   `INGEST_ADMIN_TOKEN` environment variable. Treat it as a password;
-   **do not share it, paste it into chat, or commit it to GitHub**.
-2. Open your HTTPS dashboard. Select a curated World Bank indicator and
-   provide the token in the **Admin token** field.
-3. Click **Import official data** and wait for the upstream request.
-4. Inspect the dataset's Evidence Passport (source URL, publication terms,
-   SHA-256 hash, retrieval date, validation report) and download a CSV
-   or evidence report.
+```sh
+python -m app.cli refresh-worldbank
+```
 
-The application has no imported statistics by default and does not fabricate
-records. The source's specific data rights may require further review.
-
+Reload the dashboard and confirm that the three cards show observation years. Open a series, select a range, verify the World Bank link, and download the filtered CSV. The dashboard shows the last successful refresh and the saved snapshot date.
 ## Automatic deployments and tests
 
 - `.github/workflows/ci.yml` runs offline backend tests on every push and PR.
 - Render's `autoDeployTrigger: checksPass` requests deployment only after
   linked branch checks pass (subject to your Render/GitHub integration setup).
-- The app does **not** automatically import new data on a schedule in this
-  version. Automated ingestion needs a separate authenticated job, failure
-  monitoring, and retry controls.
+- The weekly refresh workflow runs for deployments that have the GitHub Actions URL variable and matching secret configured.
 
 ## After deployment
 
@@ -68,7 +57,7 @@ records. The source's specific data rights may require further review.
 | `/healthz` | HTTP 200 and `status=ok` |
 | `/docs` | Interactive API documentation |
 | `/api/v1/datasets` | Initially empty list `[]` |
-| Official import | Only succeeds with admin token |
+| Hosted batch endpoint | Requires the admin token and loads all three series |
 | Repeated import | Does not duplicate unchanged source snapshots |
 | Restart | PostgreSQL survives restarts until free plan expiry |
 
