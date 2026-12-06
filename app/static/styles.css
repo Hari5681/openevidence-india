@@ -93,15 +93,7 @@ a { color: var(--green); text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid #a04c16; outline-offset: 3px; }
 .site-header :focus-visible { outline-color: #a04c16; }
 [role="status"]:not(:empty) { margin: 8px 0; font-size: .85rem; }
-#trend {
-  padding-top: 14px;
-  margin-top: 18px;
-  border-top: 1px solid var(--line);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
+#trend { min-width: 0; }
 #chart-caption { font-size: .9rem; }
 #chart svg { display: block; margin-top: 8px; width: 100%; height: auto; }
 #chart text { fill: var(--muted); font-size: 12px; }
@@ -164,4 +156,31 @@ tbody th { font-weight: 550; }
 }
 @media (max-width: 350px) {
   .header-inner > a:last-child { font-size: .8rem; }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes reveal-trend {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro { animation: rise-in 360ms ease-out both; }
+  .card {
+    animation: rise-in 320ms ease-out both;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, translate 180ms ease;
+  }
+  .card:nth-child(2) { animation-delay: 55ms; }
+  .card:nth-child(3) { animation-delay: 110ms; }
+  .card::after { transition: translate 180ms ease; }
+  .card:active, form button:active, .download:active { translate: 0 1px; }
+  form button, #retry, .download, input {
+    transition: background-color 160ms ease, border-color 160ms ease, translate 160ms ease;
+  }
+  #chart .trend-reveal { animation: reveal-trend 520ms cubic-bezier(.22, .65, .3, 1) both; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card:hover::after { translate: 3px 0; }
 }

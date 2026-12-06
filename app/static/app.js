@@ -14,6 +14,23 @@ let currentRows = [];
 let displayedRows = [];
 let activeRange = new URLSearchParams();
 let request;
+let chartWidth;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function reveal(node, distance = 5) {
+  if (reducedMotion.matches) return;
+  node.getAnimations().forEach((animation) => animation.cancel());
+  node.animate([
+    { opacity: 0.55, transform: 'translateY(' + distance + 'px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ], { duration: 230, easing: 'ease-out' });
+}
+
+reducedMotion.addEventListener('change', (event) => {
+  if (event.matches) {
+    document.getAnimations().forEach((animation) => animation.cancel());
+  }
+});
 
 async function readJson(url, signal) {
   const response = await fetch(url, { signal, cache: 'no-store' });
@@ -69,6 +86,8 @@ async function selectIndicator(indicator, card, moveFocus = false) {
   byId('refreshed').textContent = dateLabel(indicator.refreshed_at);
   byId('snapshot').textContent = dateLabel(indicator.snapshot_date);
   byId('source-link').href = indicator.source_url;
+  reveal(detail.querySelector('.detail-header'));
+  reveal(detail.querySelector('.source'));
   form.reset();
   form.hidden = true;
   if (moveFocus) byId('detail-title').focus();
@@ -129,10 +148,12 @@ function renderRange(rows) {
     return tr;
   }));
   byId('download').href = datasetUrl(selected) + '/export.csv?' + activeRange;
-  drawChart();
+  drawChart(true);
+  reveal(byId('table-section'));
+  reveal(byId('download'), 2);
 }
 
-function drawChart() {
+function drawChart(animate = false) {
   if (!displayedRows.length) return;
   const container = byId('chart');
   const values = displayedRows.filter((row) => row.value !== null).map((row) => row.value);
@@ -140,7 +161,8 @@ function drawChart() {
     container.replaceChildren(element('p', 'The selected years have no published values to plot.'));
     return;
   }
-  const width = Math.max(container.clientWidth, 230);
+  chartWidth = container.getBoundingClientRect().width;
+  const width = Math.max(chartWidth, 230);
   const height = width < 520 ? 200 : 245;
   const left = 48;
   const right = width - 25;
@@ -180,6 +202,8 @@ function drawChart() {
     const year = steps ? Math.round(first + (last - first) * tick / steps) : first;
     add(svg, 'text', { x: x(year), y: bottom + 21, 'text-anchor': 'middle' }, year);
   }
+  const series = add(svg, 'g', { class: animate ? 'trend-reveal' : 'trend-marks' });
+  const line = add(series, 'path', { class: 'series-line' });
   let previous = null;
   let path = '';
   for (const { year, value } of displayedRows) {
@@ -190,10 +214,12 @@ function drawChart() {
     const px = x(year);
     const py = y(value);
     path += (previous === year - 1 ? 'L' : 'M') + px + ' ' + py + ' ';
-    add(svg, 'circle', { cx: px, cy: py, r: 2.3 });
+    const point = add(series, 'circle', { cx: px, cy: py, r: 2.6 });
+    const unit = selected.unit.startsWith('%') ? ' of population' : ' ' + selected.unit;
+    add(point, 'title', {}, year + ' · ' + formatValue(value, selected) + unit);
     previous = year;
   }
-  add(svg, 'path', { d: path, class: 'series-line' });
+  line.setAttribute('d', path);
 }
 
 async function loadDashboard() {
@@ -222,7 +248,6 @@ byId('reset-filter').addEventListener('click', () => {
   applyRange();
 });
 byId('retry').addEventListener('click', loadDashboard);
-let chartWidth;
 new ResizeObserver(([entry]) => {
   if (entry.contentRect.width !== chartWidth) {
     chartWidth = entry.contentRect.width;
