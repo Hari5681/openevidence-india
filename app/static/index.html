@@ -17,13 +17,13 @@
   <main class="shell">
     <div class="intro">
       <h1>India’s development indicators</h1>
-      <p>Explore population, life expectancy and electricity access over time using World Bank data.</p>
+      <p>Explore long-term trends using World Bank data.</p>
     </div>
 
     <section aria-labelledby="overview-title">
       <div class="section-heading">
         <h2 id="overview-title">Latest observations</h2>
-        <p>These cards show the latest available observation across all years.</p>
+        <p>Latest values use all available years.</p>
       </div>
       <p id="overview-status" role="status">Loading indicators…</p>
       <button id="retry" type="button" hidden>Retry loading</button>
@@ -45,21 +45,12 @@
         <button type="button" id="reset-filter" class="secondary">Reset</button>
       </form>
       <p id="detail-status" role="status"></p>
-      <div id="trend" hidden>
-        <h3>Trend over time</h3>
-        <p id="chart-caption"></p>
-        <div id="chart"></div>
-      </div>
       <div class="detail-grid">
-        <section id="table-section" aria-labelledby="table-title" hidden>
-          <h3 id="table-title">Year-by-year data</h3>
-          <div class="table-wrap" tabindex="0" role="region" aria-label="Year-by-year observations">
-            <table>
-              <thead><tr><th scope="col">Year</th><th scope="col" id="value-heading">Value</th></tr></thead>
-              <tbody id="records"></tbody>
-            </table>
-          </div>
-        </section>
+        <div id="trend" hidden>
+          <h3>Trend over time</h3>
+          <p id="chart-caption"></p>
+          <div id="chart"></div>
+        </div>
         <section class="source" aria-labelledby="source-title">
           <h3 id="source-title">Data sources</h3>
           <p id="publisher"></p>
@@ -72,6 +63,15 @@
           <a id="source-link" target="_blank" rel="noopener noreferrer">Verify on World Bank Open Data ↗</a>
         </section>
       </div>
+      <section id="table-section" aria-labelledby="table-title" hidden>
+        <h3 id="table-title">Year-by-year data</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Year-by-year observations">
+          <table>
+            <thead><tr><th scope="col">Year</th><th scope="col" id="value-heading">Value</th></tr></thead>
+            <tbody id="records"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
     <noscript><p>Enable JavaScript to explore the indicators and download data.</p></noscript>
   </main>
