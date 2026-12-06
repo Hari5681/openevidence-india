@@ -1,52 +1,43 @@
-# ◈ OpenEvidence India
+<div align="center">
 
-**Public data. Verifiable answers. Transparent methods.**
+# OpenEvidence India
 
-**Live demo:** https://openevidence-india.onrender.com · **API documentation:** https://openevidence-india.onrender.com/docs
+**Explore public data. Trace every number to its source.**
 
-A functioning source-backed public-data analytics platform. This repository is a serious engineering starter, not a mockup. Data appears only after a real official source is imported; no invented statistics are shipped.
+A Python-based data exploration project by **Bothsa Hari Krishna**.
 
-Built as an independent open-source project by Hari Krishna. **Not affiliated with or certified by any data provider.**
+[**Live demo**](https://openevidence-india.onrender.com/) · [**API docs**](https://openevidence-india.onrender.com/docs) · [**Source code**](https://github.com/Hari5681/openevidence-india)
 
-## Working capabilities
+</div>
 
-- Curated live **World Bank Indicators API** connector for 3 India indicators (no API key needed).
-- **OGD India CSV** import via administrator CLI with explicit publisher/resource/license metadata. No unsupported automatic scraping.
-- SHA-256 fingerprints of exactly imported response bytes and **immutable snapshot history**.
-- Strict year, duplicate, type, nonfinite and domain validation; missing values preserved.
-- Read-only dataset catalog, actual statistics, trend graph, searchable API docs, historical revision comparison.
-- CSV export and reproducible Markdown evidence reports with attribution and limitations.
-- Clean mobile-responsive web interface with **real** source-loaded data and proper empty states.
-- Offline test suite and GitHub Actions CI.
+---
 
-## Publish and connect to your GitHub automatically
+### What it does
 
-Your GitHub account is **Hari5681**. The publishing scripts create the public repository
-`Hari5681/openevidence-india` if it does not exist, commit **only project source files**,
-and push the default `main` branch. Future runs push additional source changes. They never
-force-push, alter other repositories, or upload local SQLite databases and `.env` files.
+OpenEvidence India explores official public datasets with an emphasis on **clear sources, reproducible imports and data quality**. Instead of displaying invented numbers, it presents data only after a documented source has been imported.
 
-**Windows (PowerShell):** Install [Git](https://git-scm.com/downloads) and
-[GitHub CLI](https://cli.github.com/) on your own computer, extract this project,
-open PowerShell in the project root, and run:
+- **Official data:** Curated World Bank indicators for India; reviewed government CSV imports
+- **Traceability:** Source metadata, SHA-256 fingerprints and immutable snapshot records
+- **Data quality:** Validation for missing, duplicate and invalid observations
+- **Exploration:** Trends, CSV exports and Markdown evidence reports
+- **Engineering:** FastAPI, PostgreSQL, browser UI, tests and GitHub Actions
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\publish-to-github.ps1
-```
+**Tech:** `Python` · `FastAPI` · `PostgreSQL` · `JavaScript` · `GitHub Actions`
 
-**Linux/macOS/Git Bash:**
+> **Scope:** An independent learning project, not an official government service. The hosted demo depends on temporary free-tier infrastructure, so its availability and stored data may change.
+
+### Try it locally
 
 ```bash
-bash scripts/publish-to-github.sh
+python -m venv .venv
+# Activate the virtual environment, then:
+pip install -r requirements-dev.txt
+python -m uvicorn app.main:app --reload
 ```
 
-The script prompts for `gh auth login` (browser authentication) if necessary. ChatGPT's
-GitHub app connection does **not** automatically sign in the `gh` executable on your laptop.
-After the first push, GitHub Actions runs `.github/workflows/ci.yml` on every push and PR.
-Check build results at https://github.com/Hari5681/openevidence-india/actions.
+Open `http://127.0.0.1:8000`. The dashboard starts empty until data is imported. Run tests with `python -m pytest -q`.
 
-**For local clones:** The publishing script is intended for first-time setup only; this repository is already published. Review changes before running any push script.
-
+---
 
 ## Automated official-data refresh
 
