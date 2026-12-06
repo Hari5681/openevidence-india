@@ -117,3 +117,58 @@ def test_quality_report_uses_actual_snapshot_and_discloses_license(client):
     assert quality['license']['review_required'] is True
     assert quality['validation']['status'] == 'pass'
     assert api.get('/api/v1/datasets/nonexistent/quality').status_code == 404
+
+
+def test_world_bank_refresh_keeps_data_on_failure_and_pins_filtered_csv(client, monkeypatch):
+    api, _ = client
+    revision = 1
+    failed = False
+
+    async def fake_fetch(indicator):
+        value = 5 if revision == 1 else 8
+        if failed and indicator == 'EG.ELC.ACCS.ZS':
+            # Fail during storage, after the first two series have been staged.
+            value = -5
+        return json.dumps([indicator, revision, value]).encode(), [
+            {'year': 2020, 'value': 3}, {'year': 2021, 'value': None}, {'year': 2022, 'value': value},
+        ], main.source_url(indicator)
+
+    monkeypatch.setattr(main, 'fetch_indicator', fake_fetch)
+    initial = api.get('/api/v1/india').json()
+    assert len(initial) == 3 and all(item['latest'] is None for item in initial)
+    first = api.post('/api/v1/import/worldbank').json()
+    same = api.post('/api/v1/import/worldbank').json()
+    assert len(first) == 3 and all(item['changed'] for item in first)
+    assert all(not item['changed'] for item in same)
+    before = api.get('/api/v1/india').json()
+    assert before[0]['refreshed_at'] > before[0]['snapshot_date']
+    revision = 2
+    failed = True
+    assert api.post('/api/v1/import/worldbank').status_code == 502
+    after = api.get('/api/v1/india').json()
+    for old, new in zip(before, after, strict=True):
+        assert new['snapshot_id'] == old['snapshot_id']
+        assert new['latest'] == old['latest']
+        assert new['refreshed_at'] == old['refreshed_at']
+        assert new['refresh_failed_at']
+        assert len(api.get(f"/api/v1/datasets/{old['dataset_id']}/snapshots").json()) == 1
+
+    failed = False
+    assert api.post('/api/v1/import/worldbank').status_code == 200
+    assert api.get('/api/v1/india').json()[0]['latest']['value'] == 8
+    base = '/api/v1/datasets/' + before[0]['dataset_id']
+    params = {'start_year': 2021, 'end_year': 2022, 'snapshot_id': before[0]['snapshot_id']}
+    series = api.get(base + '/series', params=params).json()
+    assert series['observations'] == [{'year': 2021, 'value': None}, {'year': 2022, 'value': 5}]
+    csv = api.get(base + '/export.csv', params=params)
+    assert csv.status_code == 200
+    assert csv.headers['content-disposition'].startswith('attachment;')
+    assert [line.split(',')[:2] for line in csv.text.splitlines()] == [
+        ['year', 'value'], ['2021', ''], ['2022', '5.0'],
+    ]
+    assert api.get(base + '/export.csv?start_year=2022&end_year=2021').status_code == 422
+
+    revision = 1
+    reverted = api.post('/api/v1/import/worldbank').json()
+    assert all(not item['changed'] for item in reverted)
+    assert api.get(base + '/series').json()['observations'][-1]['value'] == 5

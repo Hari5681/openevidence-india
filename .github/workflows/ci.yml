@@ -12,9 +12,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Lint Python
+        run: python -m ruff check --select E4,E7,E9,F app scripts tests
       - name: Compile source
-        run: python -m compileall -q app tests
+        run: python -m compileall -q app scripts tests
       - name: Execute offline validation and API tests
         run: python -m pytest -q
 
@@ -27,3 +29,35 @@ jobs:
           node-version: "22"
       - name: Validate dashboard JavaScript syntax
         run: node --check app/static/app.js
+
+
+
+  production-image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: evidence
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: evidence
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evidence -d evidence"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t openevidence-india .
+      - name: Start production image and check PostgreSQL-backed API
+        run: |
+          docker run --detach --name evidence --network host \
+            --env APP_ENV=production \
+            --env DATABASE_URL=postgresql://evidence:ci-only-password@127.0.0.1:5432/evidence \
+            --env INGEST_ADMIN_TOKEN=ci-only-token openevidence-india
+          curl --fail --retry 12 --retry-connrefused http://127.0.0.1:8000/healthz
+          curl --fail http://127.0.0.1:8000/api/v1/india | python -c 'import json, sys; assert len(json.load(sys.stdin)) == 3'
+      - if: failure()
+        run: docker logs evidence

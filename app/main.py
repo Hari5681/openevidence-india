@@ -2,11 +2,14 @@
 import csv
 import io
 import json
+import logging
 import os
+from datetime import timezone
 from pathlib import Path
+from secrets import compare_digest
 from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,8 +17,9 @@ from .db import Base, engine, get_session
 from .models import Dataset, Snapshot
 from .analytics import describe
 from .quality import quality_report
-from .service import ingest, dataset_summary, latest_snapshot, get_series
-from .connectors.world_bank import INDICATORS, LICENSE, TERMS, fetch_indicator
+from .service import dataset_summary, latest_snapshot, get_series
+from .connectors.world_bank import COUNTRY, INDICATORS, PUBLISHER, TERMS, dataset_id, fetch_indicator, source_url
+from .worldbank_refresh import latest_attempt, refresh
 
 if os.getenv('APP_ENV', 'development') == 'production' and not os.getenv('INGEST_ADMIN_TOKEN'):
     raise RuntimeError('INGEST_ADMIN_TOKEN required in production')
@@ -42,27 +46,58 @@ def sources():
     ]
 
 
-@app.post('/api/v1/import/worldbank/{indicator}')
-async def import_indicator(indicator: str, session: DB, x_admin_token: str | None = Header(default=None)):
+def authorize_import(x_admin_token: str | None = Header(default=None)):
     token = os.getenv('INGEST_ADMIN_TOKEN')
-    if token and x_admin_token != token:
+    if token and not compare_digest((x_admin_token or '').encode(), token.encode()):
         raise HTTPException(403, 'Invalid admin token')
+
+
+async def run_import(session, indicators):
+    try:
+        return await refresh(session, indicators, fetch_indicator)
+    except Exception as exc:
+        logging.getLogger(__name__).warning('World Bank refresh failed: %s', type(exc).__name__)
+        raise HTTPException(502, 'World Bank refresh failed. Previously saved data remains available.') from exc
+
+
+@app.post('/api/v1/import/worldbank', dependencies=[Depends(authorize_import)])
+async def import_worldbank(session: DB):
+    return await run_import(session, tuple(INDICATORS))
+
+
+@app.post('/api/v1/import/worldbank/{indicator}', dependencies=[Depends(authorize_import)])
+async def import_indicator(indicator: str, session: DB):
     if indicator not in INDICATORS:
         raise HTTPException(404, 'This indicator is not in the curated source list')
-    try:
-        payload, rows, source_url = await fetch_indicator(indicator)
-        metadata = INDICATORS[indicator]
-        return ingest(session, dataset_id=f'wb-ind-{indicator.lower().replace(".", "-")}',
-                      title=metadata['title'], publisher='World Bank (indicator source may be third party)',
-                      source_url=source_url, license_name=LICENSE, license_url=TERMS,
-                      license_status='terms_identified_not_certified', unit=metadata['unit'],
-                      notes=metadata['note'], payload=payload, rows=rows,
-                      nonnegative=metadata['nonnegative'])
-    except HTTPException:
-        raise
-    except Exception as exc:
-        # Avoid leaking credentials, exceptions, or upstream response content.
-        raise HTTPException(502, 'Import failed: upstream unavailable or dataset failed validation') from exc
+    return (await run_import(session, (indicator,)))[0]
+
+
+def utc_iso(value):
+    return value.replace(tzinfo=timezone.utc).isoformat() if value.tzinfo is None else value.astimezone(timezone.utc).isoformat()
+
+
+@app.get('/api/v1/india')
+def india_dashboard(session: DB):
+    indicators = []
+    for code, meta in INDICATORS.items():
+        key = dataset_id(code)
+        snapshot = latest_snapshot(session, key)
+        last_attempt = latest_attempt(session, code)
+        last_success = latest_attempt(session, code, successful=True)
+        rows = get_series(session, snapshot.id) if snapshot else []
+        latest = next((row for row in reversed(rows) if row['value'] is not None), None)
+        indicators.append({
+            **meta, 'code': code, 'dataset_id': key, 'country': COUNTRY,
+            'publisher': PUBLISHER, 'source_url': source_url(code),
+            'latest': latest, 'snapshot_id': snapshot.id if snapshot else None,
+            'snapshot_date': utc_iso(snapshot.retrieved_at) if snapshot else None,
+            'refreshed_at': utc_iso(last_success.attempted_at) if last_success else (
+                utc_iso(snapshot.retrieved_at) if snapshot else None
+            ),
+            'refresh_failed_at': utc_iso(last_attempt.attempted_at)
+            if last_attempt and last_attempt.snapshot_id is None else None,
+        })
+    return indicators
 
 
 @app.get('/api/v1/datasets')
@@ -116,14 +151,30 @@ def snapshots(dataset_id: str, session: DB):
              'validation': json.loads(s.validation_report)} for s in items]
 
 
-@app.get('/api/v1/datasets/{dataset_id}/series')
-def series(dataset_id: str, session: DB, start_year: int | None = Query(None, ge=1800, le=2200),
-           end_year: int | None = Query(None, ge=1800, le=2200)):
+def selected_snapshot(session, dataset_id, snapshot_id):
     dataset, snapshot = require_dataset(session, dataset_id)
+    if snapshot_id is not None and snapshot_id != snapshot.id:
+        snapshot = session.get(Snapshot, snapshot_id)
+        if snapshot is None or snapshot.dataset_id != dataset_id:
+            raise HTTPException(404, 'Snapshot not found for this dataset')
+    return dataset, snapshot
+
+
+def filter_years(session, snapshot, start_year, end_year):
     if start_year is not None and end_year is not None and start_year > end_year:
         raise HTTPException(422, 'start_year must be <= end_year')
-    records = [row for row in get_series(session, snapshot.id)
-               if (start_year is None or row['year'] >= start_year) and (end_year is None or row['year'] <= end_year)]
+    return [row for row in get_series(session, snapshot.id)
+            if (start_year is None or row['year'] >= start_year) and (end_year is None or row['year'] <= end_year)]
+
+
+Year = Annotated[int | None, Query(ge=1800, le=2200)]
+
+
+@app.get('/api/v1/datasets/{dataset_id}/series')
+def series(dataset_id: str, session: DB, start_year: Year = None, end_year: Year = None,
+           snapshot_id: Annotated[int | None, Query(gt=0)] = None):
+    dataset, snapshot = selected_snapshot(session, dataset_id, snapshot_id)
+    records = filter_years(session, snapshot, start_year, end_year)
     return {'dataset': dataset_summary(session, dataset), 'snapshot_id': snapshot.id,
             'observations': records, 'analysis': describe(records),
             'limitations': 'Descriptive statistics only; missing values are excluded from calculations. No causal inference.'}
@@ -144,12 +195,14 @@ def diff(dataset_id: str, session: DB, older: int = Query(gt=0), newer: int = Qu
 
 
 @app.get('/api/v1/datasets/{dataset_id}/export.csv')
-def export_csv(dataset_id: str, session: DB):
-    _, snapshot = require_dataset(session, dataset_id)
+def export_csv(dataset_id: str, session: DB, start_year: Year = None, end_year: Year = None,
+               snapshot_id: Annotated[int | None, Query(gt=0)] = None):
+    _, snapshot = selected_snapshot(session, dataset_id, snapshot_id)
+    records = filter_years(session, snapshot, start_year, end_year)
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(['year', 'value', 'snapshot_sha256'])
-    for row in get_series(session, snapshot.id):
+    for row in records:
         writer.writerow([row['year'], '' if row['value'] is None else row['value'], snapshot.sha256])
     return PlainTextResponse(output.getvalue(), media_type='text/csv',
                              headers={'Content-Disposition': f'attachment; filename="{dataset_id}.csv"'})

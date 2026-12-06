@@ -76,3 +76,17 @@ def test_exhausted_connection_retries():
         with pytest.raises(RuntimeError, match="unreachable"):
             refresh("test-only-secret", attempts=2)
     assert request.call_count == 2
+
+
+def test_posts_batch_and_checks_all_three_dataset_ids():
+    from scripts.refresh_worldbank import DATASET_IDS
+
+    data = [dict(payload(), dataset_id=key) for key in sorted(DATASET_IDS)]
+    with patch("scripts.refresh_worldbank.urlopen", return_value=fake_response(data)) as request:
+        result = refresh("test-only-secret", base_url="https://example.test", all_indicators=True)
+    assert result == data
+    assert request.call_args.args[0].full_url == "https://example.test/api/v1/import/worldbank"
+    assert "X-admin-token" in request.call_args.args[0].unredirected_hdrs
+    with patch("scripts.refresh_worldbank.urlopen", return_value=fake_response(data[:2])):
+        with pytest.raises(RuntimeError, match="identity"):
+            refresh("test-only-secret", base_url="https://example.test", all_indicators=True)

@@ -1,15 +1,15 @@
 """Transactional snapshot storage and traceable dataset read models."""
 import hashlib
 import json
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
-from .models import Dataset, Snapshot, Observation
+from .models import Dataset, Snapshot, Observation, RefreshAttempt
 from .validation import validate_series
 
 
 def ingest(session: Session, *, dataset_id: str, title: str, publisher: str, source_url: str,
            license_name: str, license_url: str, license_status: str, unit: str, notes: str,
-           payload: bytes, rows: list[dict], nonnegative: bool = False) -> dict:
+           payload: bytes, rows: list[dict], nonnegative: bool = False, commit: bool = True) -> dict:
     clean, report = validate_series(rows, nonnegative=nonnegative)
     digest = hashlib.sha256(payload).hexdigest()
     dataset = session.get(Dataset, dataset_id)
@@ -27,11 +27,19 @@ def ingest(session: Session, *, dataset_id: str, title: str, publisher: str, sou
     session.add(snap)
     for row in clean:
         session.add(Observation(snapshot=snap, **row))
-    session.commit()
+    session.flush()
+    if commit:
+        session.commit()
     return {'dataset_id': dataset_id, 'snapshot_id': snap.id, 'sha256': digest, 'changed': True, 'validation': report}
 
 
 def latest_snapshot(session: Session, dataset_id: str):
+    checked = session.scalar(
+        select(Snapshot).join(RefreshAttempt, RefreshAttempt.snapshot_id == Snapshot.id)
+        .where(Snapshot.dataset_id == dataset_id).order_by(RefreshAttempt.id.desc()).limit(1)
+    )
+    if checked is not None:
+        return checked
     return session.scalar(select(Snapshot).where(Snapshot.dataset_id == dataset_id).order_by(Snapshot.id.desc()).limit(1))
 
 

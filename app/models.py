@@ -45,3 +45,12 @@ class Observation(Base):
     value: Mapped[float | None] = mapped_column(Float, nullable=True)
     snapshot: Mapped['Snapshot'] = relationship(back_populates='observations')
     __table_args__ = (UniqueConstraint('snapshot_id', 'year', name='uq_snapshot_year'),)
+
+
+class RefreshAttempt(Base):
+    """A successful check can point to an existing immutable snapshot."""
+    __tablename__ = 'worldbank_refresh_attempts'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    indicator: Mapped[str] = mapped_column(String(30), index=True)
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    snapshot_id: Mapped[int | None] = mapped_column(ForeignKey('snapshots.id'), nullable=True)

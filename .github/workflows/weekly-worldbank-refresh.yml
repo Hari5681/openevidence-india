@@ -1,8 +1,7 @@
-name: Weekly World Bank Population Refresh
+name: Weekly World Bank India refresh
 
 on:
   schedule:
-    # Monday at 05:37 UTC = Monday 11:07 AM IST.
     - cron: "37 5 * * 1"
   workflow_dispatch:
 
@@ -15,7 +14,7 @@ concurrency:
 
 jobs:
   refresh:
-    name: Import verified population series
+    if: ${{ vars.OE_DEPLOYMENT_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,7 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Refresh official data with private administrator token
+      - name: Refresh India indicators
         env:
+          OE_DEPLOYMENT_URL: ${{ vars.OE_DEPLOYMENT_URL }}
           OE_INGEST_ADMIN_TOKEN: ${{ secrets.OE_INGEST_ADMIN_TOKEN }}
         run: python scripts/refresh_worldbank.py

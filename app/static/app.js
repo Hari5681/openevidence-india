@@ -1,21 +1,232 @@
 'use strict';
-// This interface never inserts invented metrics, source values or HTML from the API.
-const state={catalog:[],selected:null,series:null,passport:null,snapshots:[]};
-const $=(id)=>document.getElementById(id);
-const node=(tag,cls,content)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(content!==undefined)el.textContent=String(content);return el};
-const format=(n)=>n===null||n===undefined?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
-async function api(url,options){const r=await fetch(url,options);let data;try{data=await r.json()}catch{throw Error('Unexpected API response')}if(!r.ok)throw Error(data.detail||('HTTP '+r.status));return data}
-function showStatus(s){$('import-status').textContent=s}
-function changeRoute(name){for(const id of ['overview','explore','evidence'])$('nav-'+id).classList.toggle('selected',id===name);$('view-title').textContent=name==='overview'?'Overview':name==='explore'?'Explore datasets':'Evidence passport';if(name==='explore')$('explore-section').scrollIntoView({behavior:'smooth'});if(name==='evidence'){$('analysis-panel').classList.remove('hidden');$('passport-card').scrollIntoView({behavior:'smooth'});}}
-function populateCatalog(){const area=$('dataset-grid');area.replaceChildren();$('dataset-count').textContent=state.catalog.length;if(!state.catalog.length){area.append(node('div','empty','No imported data yet. Select a real indicator and click Import official data.'));return}state.catalog.forEach(item=>{const btn=node('button','dataset-card'+(item.id===state.selected?' selected':''));const icon=node('span','dataset-icon','▥');const strong=node('strong','',item.title);const small=node('small','',item.publisher);const meta=node('div','meta');meta.append(node('span','',item.unit),node('span','','View evidence ↗'));btn.append(icon,strong,small,meta);btn.addEventListener('click',()=>loadDataset(item.id));area.append(btn)})}
-async function refreshCatalog(){try{state.catalog=await api('/api/v1/datasets');populateCatalog()}catch(e){$('dataset-grid').replaceChildren(node('div','empty','Failed to load catalog: '+e.message))}}
-async function importOfficial(){const button=$('import-btn');button.disabled=true;showStatus('Fetching directly from the official World Bank Indicators API…');try{const indicator=$('indicator').value;const token=$('admin-token').value;const headers=token?{'X-Admin-Token':token}:{};const result=await api('/api/v1/import/worldbank/'+encodeURIComponent(indicator),{method:'POST',headers});showStatus(result.changed?'Imported source snapshot '+result.sha256.slice(0,14)+'… successfully.':'Already up to date. No duplicate snapshot created.');await refreshCatalog();await loadDataset(result.dataset_id)}catch(e){showStatus('Import failed: '+e.message)}finally{button.disabled=false}}
-function metrics(data){const el=$('analysis-metrics');el.replaceChildren();const a=data.analysis;const items=a.available?[
- ['Latest value',format(a.latest_value),a.end_year],['Absolute change',(a.absolute_change>0?'+':'')+format(a.absolute_change),a.start_year+'–'+a.end_year],['Relative change',a.percentage_change===null?'—':a.percentage_change.toFixed(2)+'%','First-to-last nonmissing'],['Observed coverage',a.coverage_pct.toFixed(1)+'%',a.non_null_years+' / '+a.observed_years+' reported']]:[['Available statistics','None','No nonmissing observations']];for(const [label,value,detail] of items){const card=node('div','small-metric');card.append(node('label','',label),node('strong','',value),node('small','',detail));el.append(card)}}
-function drawChart(rows){const host=$('chart-area');host.replaceChildren();const valid=rows.filter(x=>typeof x.value==='number'&&Number.isFinite(x.value));if(!valid.length){host.append(node('div','empty','This dataset has no numeric values to plot.'));return}const svgNS='http://www.w3.org/2000/svg';const svg=document.createElementNS(svgNS,'svg');svg.setAttribute('viewBox','0 0 840 320');svg.setAttribute('aria-label','Annual time series chart');svg.setAttribute('role','img');const draw=(tag,attrs,text)=>{const n=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs||{}))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;svg.append(n);return n};const width=840,height=320,left=76,right=22,top=25,bottom=43;const years=valid.map(x=>x.year),values=valid.map(x=>x.value);const loX=Math.min(...years),hiX=Math.max(...years),loY=Math.min(...values),hiY=Math.max(...values);const spanY=hiY-loY||Math.max(Math.abs(hiY)*.01,1),minY=loY-spanY*.12,maxY=hiY+spanY*.12;const x=(y)=>left+(y-loX)/(hiX-loX||1)*(width-left-right);const y=(v)=>height-bottom-(v-minY)/(maxY-minY)*(height-top-bottom);const defs=draw('defs',{});const gradient=document.createElementNS(svgNS,'linearGradient');gradient.setAttribute('id','areaFade');gradient.setAttribute('x1','0');gradient.setAttribute('x2','0');gradient.setAttribute('y1','0');gradient.setAttribute('y2','1');[['0%','#70c795','0.22'],['100%','#70c795','0']].forEach(([offset,color,opacity])=>{const stop=document.createElementNS(svgNS,'stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color',color);stop.setAttribute('stop-opacity',opacity);gradient.append(stop)});defs.append(gradient);for(let i=0;i<=4;i++){const v=minY+(maxY-minY)*i/4;draw('line',{x1:left,x2:width-right,y1:y(v),y2:y(v),class:'grid-line'});draw('text',{x:8,y:y(v)+4},format(v))}for(let i=0;i<=5;i++){const year=Math.round(loX+(hiX-loX)*i/5);draw('text',{x:x(year)-14,y:height-12},year)}const points=valid.map(p=>[x(p.year),y(p.value)]);const poly=points.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+','+p[1].toFixed(2)).join(' ');const area=poly+' L'+points[points.length-1][0]+','+(height-bottom)+' L'+points[0][0]+','+(height-bottom)+' Z';draw('path',{d:area,class:'series-area'});draw('path',{d:poly,class:'series-line'});const latest=points[points.length-1];draw('circle',{cx:latest[0],cy:latest[1],r:5,fill:'#277b54',stroke:'#fff','stroke-width':3});host.append(svg)}
-function passport(data){const target=$('passport-list');target.replaceChildren();const entries=[['Publisher',data.publisher],['Original source',data.source_url],['License terms',data.license_url],['License review',data.license_status],['Retrieved',data.retrieved_at],['SHA-256',data.sha256],['Validation',data.validation.status+' · '+data.validation.valid_rows+' rows · '+data.validation.missing_values+' missing']];for(const [key,value] of entries){target.append(node('dt','',key));const dd=node('dd',key==='SHA-256'?'hash':'');if(key==='Original source'||key==='License terms'){const anchor=node('a','',value);anchor.href=value;anchor.rel='noopener noreferrer';anchor.target='_blank';dd.append(anchor)}else dd.textContent=value;target.append(dd)}}
-function renderQuality(q){const c=q.completeness;const el=$('quality-card');el.hidden=false;$('quality-status').textContent=q.validation.status==='pass'?'Schema validation passed':'Review validation';$('quality-coverage').textContent=c.full_span_coverage_percent===null?'Unavailable':c.full_span_coverage_percent.toFixed(2)+'%';$('quality-count').textContent=c.numeric_rows+' / '+c.expected_years_in_span;$('quality-gaps').textContent=String(c.missing_calendar_years.length);$('quality-empty').textContent=String(c.empty_value_years.length);$('quality-license').textContent=q.license.review_required?'License status: '+q.license.status+'. Rights not independently reviewed.':'License review status: '+q.license.status+'. This does not certify source data.';}
-async function loadDataset(id){try{const [result,p,versions,q]=await Promise.all([api('/api/v1/datasets/'+encodeURIComponent(id)+'/series'),api('/api/v1/datasets/'+encodeURIComponent(id)+'/passport'),api('/api/v1/datasets/'+encodeURIComponent(id)+'/snapshots'),api('/api/v1/datasets/'+encodeURIComponent(id)+'/quality')]);state.selected=id;state.series=result;state.passport=p;state.snapshots=versions;populateCatalog();$('analysis-panel').classList.remove('hidden');$('active-title').textContent=p.title;$('active-description').textContent=p.publisher+' · '+p.unit;$('csv-link').href='/api/v1/datasets/'+id+'/export.csv';$('report-link').href='/api/v1/datasets/'+id+'/report.md';metrics(result);renderQuality(q);drawChart(result.observations);$('chart-subtitle').textContent=p.unit+' · '+p.geography+' · Observations from latest source snapshot';$('chart-foot').textContent='This chart presents publisher-reported values, not inferred or forecast values. Empty observations are omitted from the line.';const body=$('observations-body');body.replaceChildren();result.observations.slice().reverse().forEach(row=>{const tr=node('tr');tr.append(node('td','',row.year),node('td','',format(row.value)));body.append(tr)});passport(p);for(const key of ['older-snapshot','newer-snapshot']){const select=$(key);select.replaceChildren();versions.forEach(s=>{const option=node('option','',s.id+' · '+s.sha256.slice(0,10));option.value=s.id;select.append(option)})}if(versions.length>1){$('older-snapshot').value=versions[1].id;$('newer-snapshot').value=versions[0].id}$('diff-status').textContent=versions.length>1?'Choose two versions to compare.':'One snapshot available; import a later source revision to compare.';$('analysis-panel').scrollIntoView({behavior:'smooth'})}catch(e){showStatus('Could not open dataset: '+e.message)}}
-async function compare(){if(!state.selected)return;const older=$('older-snapshot').value,newer=$('newer-snapshot').value;if(older===newer){$('diff-status').textContent='Choose two different snapshots.';return}try{const r=await api('/api/v1/datasets/'+state.selected+'/diff?older='+encodeURIComponent(older)+'&newer='+encodeURIComponent(newer));$('diff-status').textContent=r.changed_count+' year(s) changed. '+r.changes.slice(0,5).map(x=>x.year+': '+format(x.old)+' → '+format(x.new)).join(' · ')}catch(e){$('diff-status').textContent=e.message}}
-function init(){$('import-btn').addEventListener('click',importOfficial);$('refresh-btn').addEventListener('click',refreshCatalog);$('compare-btn').addEventListener('click',compare);$('explore-button').addEventListener('click',()=>changeRoute('explore'));for(const name of ['overview','explore','evidence'])$('nav-'+name).addEventListener('click',()=>changeRoute(name));refreshCatalog()}
-document.addEventListener('DOMContentLoaded',init);
+
+const byId = (id) => document.getElementById(id);
+const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 });
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const date = new Intl.DateTimeFormat('en-IN', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
+});
+const dateLabel = (value) => value ? date.format(new Date(value)) + ' UTC' : 'Unavailable';
+const form = byId('filter');
+const detail = document.querySelector('.detail');
+let selected;
+let currentRows = [];
+let displayedRows = [];
+let activeRange = new URLSearchParams();
+let request;
+
+async function readJson(url, signal) {
+  const response = await fetch(url, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error('Request failed');
+  return response.json();
+}
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function formatValue(value, indicator) {
+  return indicator.unit === '% of population' ? number.format(value) + '%' : number.format(value);
+}
+
+function renderCards(indicators) {
+  byId('cards').replaceChildren(...indicators.map((indicator) => {
+    const card = element('button', '');
+    card.type = 'button';
+    card.className = 'card';
+    card.setAttribute('aria-pressed', 'false');
+    card.setAttribute('aria-controls', 'detail-title');
+    const latest = indicator.latest;
+    const unit = indicator.unit === '% of population' ? 'of population' : indicator.unit;
+    card.append(element('span', indicator.title),
+      element('strong', latest ? formatValue(latest.value, indicator) : 'Unavailable'),
+      element('small', latest ? unit + ' · ' + latest.year : 'No saved observations'));
+    card.addEventListener('click', () => selectIndicator(indicator, card, true));
+    return card;
+  }));
+}
+
+function datasetUrl(indicator) {
+  return '/api/v1/datasets/' + encodeURIComponent(indicator.dataset_id);
+}
+
+async function selectIndicator(indicator, card, moveFocus = false) {
+  request?.abort();
+  request = new AbortController();
+  const signal = request.signal;
+  selected = indicator;
+  currentRows = [];
+  renderRange([]);
+  document.querySelectorAll('.card').forEach((item) => item.setAttribute('aria-pressed', String(item === card)));
+  detail.hidden = false;
+  byId('detail-title').textContent = indicator.title;
+  byId('detail-meta').textContent = 'India · ' + indicator.unit + ' · ' + indicator.note;
+  byId('publisher').textContent = indicator.publisher;
+  byId('code').textContent = indicator.code;
+  byId('unit').textContent = indicator.unit;
+  byId('refreshed').textContent = dateLabel(indicator.refreshed_at);
+  byId('snapshot').textContent = dateLabel(indicator.snapshot_date);
+  byId('source-link').href = indicator.source_url;
+  form.reset();
+  form.hidden = true;
+  if (moveFocus) byId('detail-title').focus();
+  const failed = indicator.refresh_failed_at;
+  const warning = failed ? 'Latest refresh failed on ' + dateLabel(failed) + '. ' : '';
+  if (!indicator.snapshot_id) {
+    byId('detail-status').textContent = warning + 'No verified snapshot is available yet.';
+    return;
+  }
+  byId('detail-status').textContent = 'Loading observations…';
+  try {
+    const response = await readJson(datasetUrl(indicator) + '/series?snapshot_id=' + indicator.snapshot_id, signal);
+    if (signal.aborted) return;
+    currentRows = response.observations;
+    form.hidden = !currentRows.length;
+    applyRange();
+  } catch {
+    if (!signal.aborted) {
+      byId('detail-status').textContent = warning + 'Observations could not be loaded. Select this indicator to retry.';
+    }
+  }
+}
+
+function applyRange() {
+  const start = form.elements.start.value;
+  const end = form.elements.end.value;
+  if (start && end && Number(start) > Number(end)) {
+    byId('detail-status').textContent = 'From year must be before or equal to To year. The previous range is still shown.';
+    return;
+  }
+  activeRange = new URLSearchParams({ snapshot_id: selected.snapshot_id });
+  if (start) activeRange.set('start_year', start);
+  if (end) activeRange.set('end_year', end);
+  const rows = currentRows.filter((row) => (!start || row.year >= Number(start)) && (!end || row.year <= Number(end)));
+  renderRange(rows);
+  const failed = selected.refresh_failed_at;
+  const warning = failed ? 'Latest refresh failed on ' + dateLabel(failed) + '. Showing the saved snapshot. ' : '';
+  const summary = rows.length ? 'Showing ' + rows[0].year + '–' + rows.at(-1).year + '.'
+    : 'No observations fall within this year range.';
+  byId('detail-status').textContent = warning + summary;
+}
+
+function renderRange(rows) {
+  displayedRows = rows;
+  const hasRows = rows.length > 0;
+  byId('trend').hidden = !hasRows;
+  byId('table-section').hidden = !hasRows;
+  byId('download').hidden = !hasRows;
+  if (!hasRows) return;
+  const scale = selected.unit === 'people' ? 'Population in people (M = million, B = billion).' : 'Unit: ' + selected.unit + '.';
+  byId('chart-caption').textContent = scale + ' Gaps mark years with no published value.';
+  byId('value-heading').textContent = 'Value (' + selected.unit + ')';
+  byId('records').replaceChildren(...rows.map((row) => {
+    const tr = document.createElement('tr');
+    const th = element('th', row.year);
+    th.scope = 'row';
+    tr.append(th, element('td', row.value === null ? 'Missing' : formatValue(row.value, selected)));
+    return tr;
+  }));
+  byId('download').href = datasetUrl(selected) + '/export.csv?' + activeRange;
+  drawChart();
+}
+
+function drawChart() {
+  if (!displayedRows.length) return;
+  const container = byId('chart');
+  const values = displayedRows.filter((row) => row.value !== null).map((row) => row.value);
+  if (!values.length) {
+    container.replaceChildren(element('p', 'The selected years have no published values to plot.'));
+    return;
+  }
+  const width = Math.max(container.clientWidth, 230);
+  const height = width < 520 ? 200 : 245;
+  const left = 48;
+  const right = width - 25;
+  const bottom = height - 31;
+  const top = 16;
+  const first = displayedRows[0].year;
+  const last = displayedRows.at(-1).year;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const margin = (max - min) * 0.07 || Math.abs(min) * 0.03 || 1;
+  const low = Math.max(0, min - margin);
+  const high = max + margin;
+  const x = (year) => last === first ? (left + right) / 2 : left + (year - first) / (last - first) * (right - left);
+  const y = (value) => bottom - (value - low) / (high - low) * (bottom - top);
+  const add = (parent, tag, attrs, text) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    if (text !== undefined) node.textContent = text;
+    parent.append(node);
+    return node;
+  };
+  container.replaceChildren();
+  const svg = add(container, 'svg', {
+    viewBox: '0 0 ' + width + ' ' + height, role: 'img',
+    'aria-label': selected.title + ' trend from ' + first + ' to ' + last + '. Exact values appear in the table.',
+  });
+  for (let tick = 0; tick <= 4; tick++) {
+    const value = low + (high - low) * tick / 4;
+    const py = y(value);
+    add(svg, 'line', { x1: left, x2: right, y1: py, y2: py, class: 'grid-line' });
+    const label = selected.unit === 'people' ? compact.format(value)
+      : Number(value.toFixed(2)) + (selected.unit.startsWith('%') ? '%' : '');
+    add(svg, 'text', { x: left - 7, y: py + 4, 'text-anchor': 'end' }, label);
+  }
+  const steps = Math.min(last - first, width < 500 ? 3 : 5);
+  for (let tick = 0; tick <= steps; tick++) {
+    const year = steps ? Math.round(first + (last - first) * tick / steps) : first;
+    add(svg, 'text', { x: x(year), y: bottom + 21, 'text-anchor': 'middle' }, year);
+  }
+  let previous = null;
+  let path = '';
+  for (const { year, value } of displayedRows) {
+    if (value === null) {
+      previous = null;
+      continue;
+    }
+    const px = x(year);
+    const py = y(value);
+    path += (previous === year - 1 ? 'L' : 'M') + px + ' ' + py + ' ';
+    add(svg, 'circle', { cx: px, cy: py, r: 2.3 });
+    previous = year;
+  }
+  add(svg, 'path', { d: path, class: 'series-line' });
+}
+
+async function loadDashboard() {
+  byId('retry').hidden = true;
+  byId('overview-status').textContent = 'Loading indicators…';
+  try {
+    const indicators = await readJson('/api/v1/india');
+    renderCards(indicators);
+    byId('overview-status').textContent = indicators.some((indicator) => indicator.latest)
+      ? '' : 'No verified data has been loaded yet.';
+    const firstAvailable = indicators.findIndex((indicator) => indicator.latest);
+    const index = Math.max(0, firstAvailable);
+    await selectIndicator(indicators[index], byId('cards').children[index]);
+  } catch {
+    byId('overview-status').textContent = 'The indicator list is currently unavailable.';
+    byId('retry').hidden = false;
+  }
+}
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  applyRange();
+});
+byId('reset-filter').addEventListener('click', () => {
+  form.reset();
+  applyRange();
+});
+byId('retry').addEventListener('click', loadDashboard);
+let chartWidth;
+new ResizeObserver(([entry]) => {
+  if (entry.contentRect.width !== chartWidth) {
+    chartWidth = entry.contentRect.width;
+    drawChart();
+  }
+}).observe(byId('chart'));
+loadDashboard();

@@ -1,38 +1,79 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="OpenEvidence India — traceable public data intelligence. All insights link to original sources.">
-<title>OpenEvidence India · Public data, made accountable</title>
-<link rel="stylesheet" href="/static/styles.css"><script src="/static/app.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenEvidence India</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
-<div class="layout">
- <aside class="sidebar">
-   <a href="/" class="brand"><span class="brand-icon">◈</span><span>openevidence<small>INDIA · PUBLIC DATA STUDIO</small></span></a>
-   <div class="sidebar-label">WORKSPACE</div>
-   <nav class="nav" aria-label="Main menu">
-    <a href="#overview" class="nav-link selected" id="nav-overview"><span>◫</span> Overview</a>
-    <a href="#explore" class="nav-link" id="nav-explore"><span>▤</span> Explore datasets</a>
-    <a href="#evidence" class="nav-link" id="nav-evidence"><span>◇</span> Evidence passport</a>
-   </nav>
-   <div class="sidebar-label sources-label">DATA PROVIDERS</div>
-   <div class="source-entry"><span class="source-circle worldbank">W</span><span>World Bank<small>Indicators API</small></span></div>
-   <div class="source-entry"><span class="source-circle india">IN</span><span>OGD India<small>Reviewed CSV imports</small></span></div>
-   <div class="sidebar-note"><div class="note-title">◉ Research-grade principle</div><p>Every figure belongs to a source, a license, a snapshot and a validation report.</p></div>
-   <a class="sidebar-bottom" href="https://github.com/Hari5681" target="_blank" rel="noreferrer">↗ Built by Hari Krishna</a>
- </aside>
- <main class="main">
-  <header class="header"><span>OpenEvidence <span class="crumb">/</span> <strong id="view-title">Overview</strong></span><div class="header-right"><span class="live-chip"><span class="green-dot"></span> Verifiable by design</span><span class="avatar">HK</span></div></header>
-  <div class="content">
-   <section class="hero"><div class="overline"><span class="dot"></span> OPEN DATA · TRANSPARENT ANALYSIS</div><h1>Make sense of data.<br><em>Trust the evidence.</em></h1><p>Explore public statistics with the source, license, validation, and reproducibility details attached. No invented numbers. No hidden calculations.</p><div class="hero-actions"><button class="btn primary" id="explore-button">Explore datasets <span>↗</span></button><a class="btn ghost" href="https://www.worldbank.org/ext/en/legal/terms-conditions/datasets" target="_blank" rel="noreferrer">Read data licensing ↗</a></div></section>
-   <section class="summary" aria-label="Catalog summary"><div class="stat"><div class="stat-label">Imported datasets</div><div class="stat-value" id="dataset-count">—</div><div class="stat-footer">Versioned and traceable</div></div><div class="stat"><div class="stat-label">Official connectors</div><div class="stat-value">02</div><div class="stat-footer">API + reviewed CSV pathway</div></div><div class="stat"><div class="stat-label">Unverified metrics</div><div class="stat-value">0</div><div class="stat-footer">Never manufactured for display</div></div></section>
-   <section class="panel" id="source-panel"><div class="section-head"><div><div class="eyebrow">STEP ONE</div><h2>Bring in official data</h2><p>Fetch a supported real India time series directly from the World Bank.</p></div><div class="icon-square">↗</div></div><div class="import-row"><label for="indicator">SELECT INDICATOR<select id="indicator"><option value="SP.POP.TOTL">Population, total · India</option><option value="SL.UEM.TOTL.ZS">Unemployment · ILO modeled estimate</option><option value="NY.GDP.MKTP.CD">GDP · current US$</option></select></label><label for="admin-token">ADMIN TOKEN <span>(only if configured)</span><input id="admin-token" type="password" autocomplete="off" placeholder="Optional in local development"></label><button class="btn dark" id="import-btn">Import official data <span>↓</span></button></div><p class="muted" id="import-status" role="status" aria-live="polite">No source is imported automatically. Click to fetch current published observations.</p></section>
-   <section id="explore-section"><div class="section-head list-heading"><div><div class="eyebrow">YOUR LIBRARY</div><h2>Explore datasets</h2><p>Select an imported source to examine its data and analysis.</p></div><button class="plain-action" id="refresh-btn">↻ Refresh</button></div><div id="dataset-grid" class="dataset-grid"><div class="empty">No datasets imported yet. Add a real data source above.</div></div></section>
-   <section class="analysis hidden" id="analysis-panel"><div class="section-head analysis-title"><div><div class="eyebrow">DATASET ANALYSIS</div><h2 id="active-title">Analysis</h2><p id="active-description">Choose an imported dataset above</p></div><div class="action-pair"><a class="plain-action" id="csv-link" href="#">↓ CSV</a><a class="plain-action" id="report-link" href="#">↓ Evidence report</a></div></div><div class="metrics" id="analysis-metrics"></div><section class="quality-card" id="quality-card" aria-label="Dataset completeness and licensing" hidden><div class="section-head"><div><div class="eyebrow">DATA QUALITY · EVIDENCE</div><h2>How complete is this series?</h2><p>Calculated from actual observations; not a certification or accuracy score.</p></div><span class="quality-chip" id="quality-status">Validation pending</span></div><div class="quality-grid"><div><span>Year-span coverage</span><strong id="quality-coverage">—</strong></div><div><span>Numeric observations</span><strong id="quality-count">—</strong></div><div><span>Missing calendar years</span><strong id="quality-gaps">—</strong></div><div><span>Empty observations</span><strong id="quality-empty">—</strong></div></div><div class="quality-notice" id="quality-license">License review pending.</div><p class="quality-explainer">Coverage means numeric observations divided by every calendar year between the earliest and latest reported years. This does not establish the data's accuracy, statistical methodology or licensing permissions.</p></section><div class="chart-card"><div class="chart-head"><div><h3>Historical trend</h3><p id="chart-subtitle">Official annual observations</p></div><span class="chip">Descriptive · not predictive</span></div><div id="chart-area" role="img" aria-label="Chart of sourced annual observations"></div><div class="chart-foot" id="chart-foot"></div></div><div class="lower-grid"><div class="table-card"><h3>Source observations</h3><p>Unmodified observation values, sorted newest first.</p><div class="table-scroll"><table><thead><tr><th>Year</th><th>Value</th></tr></thead><tbody id="observations-body"></tbody></table></div></div><div class="evidence-card" id="passport-card"><h3>Evidence passport <span>◇</span></h3><p class="muted">Source provenance and reproducibility.</p><dl id="passport-list"></dl><div class="license-warning">Not a government certification. A source hash proves the imported bytes haven't changed; it does not prove source data is correct.</div><div class="version-control"><h4>Compare source snapshots</h4><div class="select-pair"><select id="older-snapshot" aria-label="Older snapshot"></select><select id="newer-snapshot" aria-label="Newer snapshot"></select></div><button class="btn outline" id="compare-btn">Compare revisions</button><div id="diff-status" class="muted" role="status"></div></div></div></div></section>
-   <footer>OPEN EVIDENCE · INDIA <span>Independent open-source project. Not affiliated with any data publisher.</span></footer>
-  </div>
- </main>
-</div>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">↗</span> OpenEvidence India</a>
+      <a href="#source-title">Data sources</a>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>India’s development indicators</h1>
+      <p>Explore population, life expectancy and electricity access over time using World Bank data.</p>
+    </div>
+
+    <section aria-labelledby="overview-title">
+      <div class="section-heading">
+        <h2 id="overview-title">Latest observations</h2>
+        <p>These cards show the latest available observation across all years.</p>
+      </div>
+      <p id="overview-status" role="status">Loading indicators…</p>
+      <button id="retry" type="button" hidden>Retry loading</button>
+      <div id="cards" class="cards"></div>
+    </section>
+
+    <section class="detail" aria-labelledby="detail-title" hidden>
+      <div class="detail-header">
+        <div>
+          <h2 id="detail-title" tabindex="-1"></h2>
+          <p id="detail-meta"></p>
+        </div>
+        <a id="download" class="download" hidden>Download CSV</a>
+      </div>
+      <form id="filter" hidden>
+        <label>From year <input name="start" type="number" min="1800" max="2200" step="1"></label>
+        <label>To year <input name="end" type="number" min="1800" max="2200" step="1"></label>
+        <button type="submit">Apply filter</button>
+        <button type="button" id="reset-filter" class="secondary">Reset</button>
+      </form>
+      <p id="detail-status" role="status"></p>
+      <div id="trend" hidden>
+        <h3>Trend over time</h3>
+        <p id="chart-caption"></p>
+        <div id="chart"></div>
+      </div>
+      <div class="detail-grid">
+        <section id="table-section" aria-labelledby="table-title" hidden>
+          <h3 id="table-title">Year-by-year data</h3>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Year-by-year observations">
+            <table>
+              <thead><tr><th scope="col">Year</th><th scope="col" id="value-heading">Value</th></tr></thead>
+              <tbody id="records"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="source" aria-labelledby="source-title">
+          <h3 id="source-title">Data sources</h3>
+          <p id="publisher"></p>
+          <dl>
+            <dt>Indicator code</dt><dd id="code"></dd>
+            <dt>Unit</dt><dd id="unit"></dd>
+            <dt>Last successful refresh</dt><dd id="refreshed"></dd>
+            <dt>Saved snapshot date</dt><dd id="snapshot"></dd>
+          </dl>
+          <a id="source-link" target="_blank" rel="noopener noreferrer">Verify on World Bank Open Data ↗</a>
+        </section>
+      </div>
+    </section>
+    <noscript><p>Enable JavaScript to explore the indicators and download data.</p></noscript>
+  </main>
 </body>
 </html>
